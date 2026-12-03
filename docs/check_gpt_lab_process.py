@@ -1,6 +1,6 @@
-# gpt-lab-process.html 검사: 그림 기하, JSON·그림 일치, 문구, 인용 줄 대조, 기준 커밋
+# gpt-lab-process.html 검사: 그림 기하, JSON·그림 일치, 문구, 인용 줄 대조(기준 파일)
 # 사용: python -X utf8 docs/check_gpt_lab_process.py [html 경로]  (기본: 이 파일 옆 gpt-lab-process.html)
-# 문서를 고친 뒤와 저장소에 커밋이 생길 때마다 돌린다. 기준 커밋 검사가 FAIL이면 10장·11.1 관측값을 다시 확인한 뒤 해시를 바꾼다.
+# 문서를 고친 뒤 돌린다. 인용 줄은 BASE 판의 파일에서 읽으므로 저장소에 새 커밋이 생겨도 결과가 바뀌지 않는다.
 import json, re, subprocess, sys, os, tempfile
 
 HTML = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(os.path.abspath(__file__)), "gpt-lab-process.html")
@@ -125,14 +125,14 @@ static = re.sub(r'<script.*?</script>', '', h, flags=re.S)
 guide = re.search(r'<p class="sub">읽는 순서:.*?</p>', static).group(0)
 check("11.7·미결 질문 0건 (정적+JSON), 읽는 순서가 10.6·10.7을 가리킴",
       "11.7" not in h and "미결" not in h and 'class="openq"' not in h and "10.6, 기술 선택에서 생기는 약점은 10.7)" in guide)
-check("10장 첫 문단에 과제 완료선과 지금 걸린 관점", "10장의 판정은 과제 완료 기준이 아니다. 과제는 10.5의 1~4번에서 끝나고" in static and "다만 과제 규칙 관점은 이미 올라간 커밋(11.1 B6) 때문에 출시 결정과 무관하게 지금 걸려 있다.</p>" in static
+check("10장 첫 문단에 과제 완료선과 지금 걸린 관점", "10장의 판정은 과제 완료 기준이 아니다. 과제는 10.5의 1~4번에서 끝나고" in static and "5번부터는 외부 배포를 정한 뒤의 일이다.</p>" in static
       and "1~4가 끝나면 과제가 끝난다" in static)
 check("4장 파라미터 설명에 계산 근거", "테스트 통과 수와 별개다" in static and "8.3 2번 selfcheck 출력에서 드러난다" in static)
 t7 = re.search(r'<h2 id="s6">.*?</table>', static, re.S).group(0)
 check("6장 대조표 14행, 새 2행이 각자 자리 뒤", t7.count("<tr><td>") == 14 and
       t7.index("<td>토큰화</td>") < t7.index("<td>BPE 앞 처리</td>") and t7.index("<td>분류 위치</td>") < t7.index("<td>분류 요약</td>"))
 new3 = guide + re.search(r'<td>BPE 앞 처리</td>.*?</tr>', t7).group(0) + re.search(r'<td>분류 요약</td>.*?</tr>', t7).group(0) \
-       + "10장의 판정은 과제 완료 기준이 아니다. 과제는 10.5의 1~4번에서 끝나고, 5번부터는 시중에 내기로 정한 뒤의 일이다. 다만 과제 규칙 관점은 이미 올라간 커밋(11.1 B6) 때문에 출시 결정과 무관하게 지금 걸려 있다." \
+       + "10장의 판정은 과제 완료 기준이 아니다. 과제는 10.5의 1~4번에서 끝나고, 5번부터는 시중에 내기로 정한 뒤의 일이다." \
        + "설정값과 docstring 명세로 계산한 값이라 테스트 통과 수와 별개다. FeedForward.__init__(TODO)을 명세와 다르게 채우면 값이 달라지고"
 check("네 번째 반영 문구 금지어 0건", not [b for b in banned if b in new3])
 # docs 점검 대상 제외분
@@ -196,7 +196,7 @@ root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 assert os.path.isdir(os.path.join(root, "src")), root
 
 
-BASE = "246bccb"  # 10장 판정 기준 커밋. 문서의 src·tests·tools 줄 번호는 이 커밋 기준
+BASE = "246bccb"  # 줄 번호 기준 판. 문서의 src·tests·tools 줄 번호는 이 판의 파일 기준이고, 해시는 문서에 적지 않는다
 _src_cache = {}
 
 
@@ -207,7 +207,7 @@ def _lines(f):
             _src_cache[f] = out.decode("utf-8").splitlines()
         except (OSError, subprocess.CalledProcessError):
             _src_cache[f] = open(os.path.join(root, f), encoding="utf-8").read().splitlines()
-            print(f"INFO {f}: 기준 커밋 {BASE}에서 못 읽어 작업 사본과 대조")
+            print(f"INFO {f}: 기준 판 {BASE}에서 못 읽어 작업 사본과 대조")
     return _src_cache[f]
 
 
@@ -265,20 +265,14 @@ check("11.6 금지어 0건", not [b for b in banned if b in re.sub(r'<[^>]+>', '
 # ── 사실성·연결성 반영 (2026-12-02) ──
 for s_ in ["tools 시연 6개 미추적", "1개(&#x27;test&#x27;)", "같은 커밋(2f9e5b5)", "model.py:115", ":76 self.att", ":74 호출", "configs.py:57-66", "bpe.py:97-108", "bpe.py:92-125"]:
     check("남은 문자열 0건 (정적+JSON): " + s_, s_ not in h)
-check("10.0 시연 6개 git 상태 = 추적됨", "<td>tools/*_demo.py</code></td><td>추적됨 (246bccb)</td>" in h.replace("<td><code>", "<td>"))
+# (10.0 git 상태 열 검사는 2026-12-03 기준 정리로 뺌)
 check("8.3 16·17번이 10.7 W5·W6을 가리키고, 10.5 3번이 16·17번을 가리킴",
       "<tr><td>16</td><td>평가 숫자의 표본 크기 (10.7 W5)</td>" in after and "<tr><td>17</td><td>학습 전 loader 길이 (10.7 W6)</td>" in after and "(8.3의 4~11번, 16·17번)" in road)
 rp_ = [p_ for p_ in d["persp"] if p_["name"].startswith("재현성")][0]
 ma_ = [p_ for p_ in d["persp"] if p_["name"].startswith("모델 적합성")][0]
 check("10.2 재현성·모델 적합성 상세가 10.7 W4·W5·W7을 가리킴", "W4" in rp_["verify"] and "W5" in ma_["verify"] and "W7" in ma_["verify"])
 check("10.5 아래 문단이 10.6·10.7 미해결 항목을 7번으로 보냄", "(10.6 S2·S3·S5, 10.7 W1~W4·W7·W8)은 7번에 묶인다" in h)
-# ── 사실성: 기준 커밋, 전체 인용의 범위·빈 줄 ──
-mbase = re.search(r'\(0\) 기준 커밋은 ([0-9a-f]{7})다', h)
-try:
-    head = subprocess.run(["git", "rev-parse", "--short=7", "HEAD"], cwd=root, capture_output=True, text=True).stdout.strip()
-except OSError:
-    head = ""
-check(f"판정 기준 커밋 = 저장소 HEAD (문서 {mbase.group(1) if mbase else '없음'}, HEAD {head or '확인 불가'})", bool(mbase) and mbase.group(1) == head)
+# ── 사실성: 전체 인용의 범위·빈 줄 ──
 files = {}
 for dn in ("src", "tests", "tools"):
     for fn in os.listdir(os.path.join(root, dn)):
@@ -438,10 +432,10 @@ if m_ts:
                ("tools/selfcheck.py", 103, "from model import GPTModel"), ("tools/selfcheck.py", 146, "run_tests(d"), ("tools/selfcheck.py", 97, "r.returncode == 0"),
                ("tools/attention_demo.py", 17, "return_attention_weights=True"), ("tools/selfcheck.py", 118, '"--day", type=int'), ("tests/test_model.py", 156, "test_position_matters")]
     miss13 = [(f, n, t) for f, n, t in cites13 if t not in line(f, n)]
-    check(f"7장 인용 줄 {len(cites13)}개가 기준 커밋 코드와 일치 {hint(miss13)}", not miss13)
-    check("7장 관측값 문구 (encode <eos> 바이트, GELU 차이, 두 벌 클래스, top_k=0, CPU 캐시, cross_entropy, 상수 텐서)",
+    check(f"7장 인용 줄 {len(cites13)}개가 기준 파일과 일치 {hint(miss13)}", not miss13)
+    check("7장 관측값·도출값 문구 (encode <eos> 바이트, GELU 차이, 두 벌 클래스, top_k=0, 상태·logits 크기, 상수 원소 수)",
           all(x in s_ts for x in ("[64, 105, 115, 119, 66]", "2.4×10⁻⁷", "4.7×10⁻⁴", "model.GELU is src.model.GELU → False", "top_k=0이면 RuntimeError",
-                                  "L3는 16,384KB", "Basic 0.43ns", "2.84µs", "46,158KB", "24,000KB")))
+                                  "46,158KB", "24,000KB", "1,572,864개")))
     check(f"7장 금지어 0건 {[b for b in banned if b in lt_ts]}", not [b for b in banned if b in lt_ts] and "및" not in lt_ts)
     check("7장 escape: 날 꺾쇠·따옴표 없음", "<eos>" not in s_ts and "<unk>" not in s_ts and "'" not in re.sub(r'<[^>]+>', '', s_ts))
 # ── 장 재배치 (2026-12-03): 장 순서, 목차, 절 번호 머리, 본문의 절 참조가 모두 있는 절을 가리키는지 ──
@@ -461,5 +455,20 @@ check(f"본문·JSON·JS의 절 참조가 모두 있는 절을 가리킴 {_dang[
 check("옛 번호 흔적 0건 (읽는 순서의 옛 장 범위, 13.x 절, 9.7 뒤 10장)", not re.search(r'0~8장|9·11장|(?<![\d.])1[23]\.\d (?:[A-Z]\d|정리|대안|캐시)', _txt))
 check(f"개인 경로 문자열 0건 {[x for x in ('locka', 'AppData', 'scratchpad') if x in h]}",
       not any(x in h for x in ("locka", "AppData", "scratchpad")))
+# ── 기준 정리 (2026-12-03): 사용자 저장소 상태와 실행 장비 값은 문서에 남기지 않는다 ──
+_user = ["2f9e5b5", "246bccb", "8c9ae3f", "origin/main", "이미 올라간", "작업 사본", "추적됨", "git 상태", "이미 채워져",
+         "return 뒤 raise", "커밋 전", "다음 push", "동기화 폴더 안에 있다", "git log 관측", "git branch", "이번 작업에서 만들거나", "P1 3개는", "P1의 3개"]
+check(f"사용자 저장소 상태 문자열 0건 (정적+JSON+JS) {[x for x in _user if x in h]}", not [x for x in _user if x in h])
+_pc = re.findall(r'이 PC|\.venv|2\.15\.0|\+cpu|Win32|L[23]는 \d|\d[\d.,~]*\s?(?:ms|µs|ns)(?![A-Za-z])|\d[\d.~]*초', h)
+check(f"실행 장비 값 0건: 이 PC, torch 빌드, 캐시 크기, 실행 시간 {_pc[:6]}", not _pc)
+_gone = ["2.84µs", "2.23µs", "2.57ms", "0.11%", "16,384KB", "8,192KB", "0.33ns", "0.10ns", "0.43ns", "4.3배", "1,024KB)를 넘고",
+         "0.37~1.24초", "2.05~2.94초", "3.3~3.9초", "23~27초", "3.66~6.07초", "1.47~1.83초", "0.39~0.57초", "0.01초", "5.0ms", "0.28ms",
+         "6.4µs", "0.496", "0.088", "0.307", "기존 기록값", "Apple Silicon", "약 9분", "2~5분"]
+check(f"지운 측정값 0건 {[x for x in _gone if x in h]}", not [x for x in _gone if x in h])
+check("기준 문장: 머리의 장비 값 원칙, 7장·10장 (0)의 기준 파일, (2)의 TODO 14개 가정, 10.0 표 4열",
+      "실행 시간과 캐시 크기처럼 실행 장비마다 달라지는 값은 적지 않았다." in static
+      and "줄 번호는 이 문서가 대조한 기준 파일의 줄이다." in static and "(0) 줄 번호는 이 문서가 대조한 기준 파일의 줄이다 (7장 머리)." in static
+      and "(2) TODO 14개를 모두 docstring과 주석대로 채웠다고 가정한다." in static
+      and "<thead><tr><th>대상</th><th>위치</th><th>판정</th><th>한 줄</th></tr></thead>" in static)
 check("CRLF 유지", open(HTML, "rb").read().count(b"\n") == open(HTML, "rb").read().count(b"\r\n"))
 print(f"{sum(ok)}/{len(ok)} PASS")
