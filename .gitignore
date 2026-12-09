@@ -9,4 +9,5 @@ __pycache__/
 data/*.txt
 data/*.jsonl
 data/*.png
-docs/check_gpt_lab_process.py
+docs/*
+!docs/*.html
